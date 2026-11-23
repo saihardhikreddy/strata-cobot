@@ -314,21 +314,43 @@ class DashboardNode(Node):
                 text = f'{label} {share:.0%}' if m else label
                 (tw, th), base = cv2.getTextSize(text, font, size, 2)
                 x = int(np.clip(box[:, 0].mean() - tw / 2, 2, img.shape[1] - tw - 2))
-                y = int(box[:, 1].min()) - 10
-                for _ in range(12):                             # move up until it overlaps no other label
-                    r = (x - 4, y - th - 4, x + tw + 4, y + base + 2)
-                    if all(r[2] < q[0] or r[0] > q[2] or r[3] < q[1] or r[1] > q[3] for q in placed):
-                        break
-                    y -= th + 10
+                y = label_y(placed, x, tw, th, base, int(box[:, 1].min()), int(box[:, 1].max()))
                 placed.append((x - 4, y - th - 4, x + tw + 4, y + base + 2))
                 cv2.rectangle(img, (x - 4, y - th - 4), (x + tw + 4, y + base + 2), (20, 22, 24), cv2.FILLED)
-                cv2.line(img, (int(box[:, 0].mean()), int(box[:, 1].min())), (int(box[:, 0].mean()), y + base + 2), col, 1)
+                cx, above = int(box[:, 0].mean()), y < box[:, 1].min()   # leader line: box edge to label
+                if above:
+                    cv2.line(img, (cx, int(box[:, 1].min())), (cx, y + base + 2), col, 1)
+                else:
+                    cv2.line(img, (cx, int(box[:, 1].max())), (cx, y - th - 4), col, 1)
                 cv2.putText(img, text, (x, y), font, size, col, 2, cv2.LINE_AA)
         ok, jpg = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 80])
         return jpg.tobytes()
 
 
 ##################### WEB SERVER #######################
+
+def label_y(placed, x, tw, th, base, box_top, box_bottom):
+    """Baseline y for a face's label: above the box, moved up until it overlaps no label already
+    placed. A face near the top of the image used to get its label pushed off the picture (y < 0),
+    so there it goes below the box instead, moving down past other labels."""
+    def free(y):
+        r = (x - 4, y - th - 4, x + tw + 4, y + base + 2)
+        return all(r[2] < q[0] or r[0] > q[2] or r[3] < q[1] or r[1] > q[3] for q in placed)
+
+    y = box_top - 10
+    for _ in range(12):
+        if y - th - 4 < 0 or free(y):
+            break
+        y -= th + 10
+    if y - th - 4 >= 0:
+        return y
+    y = box_bottom + th + 14
+    for _ in range(12):
+        if free(y):
+            break
+        y += th + 10
+    return y
+
 
 def drop_rock(node, runner):
     '''

@@ -106,3 +106,16 @@ def test_other_sites_cannot_drive_the_dashboard(server):
                         {"Content-Type": "application/json; charset=utf-8", "Origin": f"http://127.0.0.1:{port}"})
     assert status == 200
     runner.start.assert_called_once_with("lap", False)
+
+
+def test_labels_stay_on_the_picture_and_apart():
+    tw, th, base = 80, 16, 6
+    # Room above the box: the label sits just above it.
+    assert app.label_y([], 100, tw, th, base, box_top=200, box_bottom=300) == 190
+    # A face at the very top: the label used to be drawn above y = 0, off the picture. It goes below.
+    y = app.label_y([], 100, tw, th, base, box_top=5, box_bottom=120)
+    assert y - th - 4 >= 0 and y - th - 4 > 120
+    # A second face in the same place moves its label clear of the first one.
+    placed = [(96, y - th - 4, 100 + tw + 4, y + base + 2)]
+    y2 = app.label_y(placed, 100, tw, th, base, box_top=5, box_bottom=120)
+    assert y2 - th - 4 > y + base + 2
