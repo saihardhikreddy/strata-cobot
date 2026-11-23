@@ -437,7 +437,7 @@ def make_handler(node, runner):
                 return self.send(400, b'{"ok": false, "message": "expected a JSON object"}', 'application/json')
             if path == '/api/run':
                 mode = body.get('mode')
-                if mode not in MISSIONS:
+                if not isinstance(mode, str) or mode not in MISSIONS:   # a list would raise TypeError
                     return self.send(400, b'{"ok": false, "message": "unknown mission"}', 'application/json')
                 ok, msg = runner.start(mode, bool(body.get('gazebo')))
                 return self.send(200, json.dumps({'ok': ok, 'message': msg}).encode(), 'application/json')

@@ -54,6 +54,16 @@ def test_bad_json_gets_a_400_not_a_dropped_connection(server, body):
     runner.start.assert_not_called()
 
 
+@pytest.mark.parametrize("mode", [["lap"], {"lap": 1}, None, 3])
+def test_a_mode_that_is_not_a_name_gets_a_400(server, mode):
+    # A list or object can't be looked up in MISSIONS: that raised TypeError, and the request
+    # got no answer at all.
+    srv, runner = server
+    status, reply = request(srv, "POST", "/api/run", json.dumps({"mode": mode}))
+    assert status == 400 and json.loads(reply)["message"] == "unknown mission"
+    runner.start.assert_not_called()
+
+
 def test_obstacle_without_gazebo_reports_an_error(server):
     srv, _ = server
     with mock.patch.object(app, "drop_rock", side_effect=FileNotFoundError("gz")):
