@@ -107,3 +107,54 @@ def test_follower_turns_on_the_spot_before_driving_off_backwards():
     with mock.patch.object(pf, "Twist", _Twist):
         nav.navigate()
     assert sent[-1].linear.x == 0.0 and abs(sent[-1].angular.z) == pf.max_angular_rps
+
+
+def _scan(ranges, angle_min=-math.pi / 2, increment=math.pi / 2, range_min=0.1, range_max=8.0):
+    return mock.Mock(ranges=ranges, angle_min=angle_min, angle_increment=increment,
+                     range_min=range_min, range_max=range_max, header=mock.Mock(frame_id="laser"))
+
+
+def test_scan_drops_bad_returns_and_applies_the_lidar_mount():
+    # Lidar 0.2 m ahead of the body centre, mounted straight. Rays at -90, 0, +90 and 180 deg.
+    nav = follower(laser_offset=(0.2, 0.0, 0.0))
+    nav.scancb(_scan([1.0, float("inf"), 0.05, 9.0]))
+    # Only the -90 deg return is valid: inf, below range_min and beyond range_max are dropped.
+    assert nav.scan_points == pytest.approx(np.array([[0.2, -1.0]]))
+
+
+def test_scan_waits_for_the_lidar_mount_from_tf():
+    nav = follower(laser_offset=None)
+    nav.lookup_laser_offset = mock.Mock(return_value=None)
+    nav.scancb(_scan([1.0, 1.0, 1.0]))
+    assert nav.scan_points is None  # no points until /tf_static says where the lidar is
+    nav.lookup_laser_offset.return_value = (0.0, 0.0, math.pi)  # mounted backwards
+    nav.scancb(_scan([1.0], angle_min=0.0))
+    assert nav.scan_points == pytest.approx(np.array([[-1.0, 0.0]]))
+
+
+def _path(points, yaw, sec=1):
+    poses = [mock.Mock(pose=mock.Mock(position=mock.Mock(x=x, y=y),
+                                      orientation=mock.Mock(x=0.0, y=0.0, z=0.0, w=1.0)))
+             for x, y in points]
+    poses[-1].pose.orientation = mock.Mock(x=0.0, y=0.0, z=math.sin(yaw / 2), w=math.cos(yaw / 2))
+    return mock.Mock(poses=poses, header=mock.Mock(stamp=mock.Mock(sec=sec, nanosec=0)))
+
+
+def test_new_path_starts_a_drive_with_its_final_heading():
+    nav = follower(last_stamp=None, paths_done=0, phase='idle', progress_idx=7, blocked_count=2)
+    nav.get_logger = mock.Mock()
+    nav.pathcb(_path([(0.0, 0.0), (1.0, 0.0)], yaw=2.0))
+    assert nav.phase == 'drive' and nav.progress_idx == 0 and nav.blocked_count == 0
+    assert nav.final_yaw == pytest.approx(2.0)
+    assert nav.plan[0] == pytest.approx([0.0, 0.0]) and nav.plan[-1] == pytest.approx([1.0, 0.0])
+
+
+def test_repeated_or_one_pose_paths_are_ignored():
+    nav = follower(last_stamp=None, paths_done=0, phase='idle', progress_idx=0, blocked_count=0)
+    nav.get_logger = mock.Mock()
+    nav.pathcb(_path([(0.0, 0.0), (1.0, 0.0)], yaw=0.0, sec=5))
+    nav.phase, nav.progress_idx = 'idle', 12  # path driven to the end
+    nav.pathcb(_path([(0.0, 0.0), (1.0, 0.0)], yaw=0.0, sec=5))  # latched copy, same stamp
+    assert nav.phase == 'idle' and nav.progress_idx == 12
+    nav.pathcb(_path([(3.0, 3.0)], yaw=0.0, sec=6))  # nothing to follow
+    assert nav.phase == 'idle'
