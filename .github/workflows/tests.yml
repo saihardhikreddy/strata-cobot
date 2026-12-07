@@ -10,5 +10,6 @@ jobs:
           python-version: "3.12"
       # ROS 2 is stubbed out in the tests, so only the nodes' own dependencies are needed.
       - run: pip install numpy scipy opencv-python-headless pytest ruff
-      - run: ruff check --select E9,F tests
+      # Lint the nodes, dashboard and experiments too, not only the tests.
+      - run: ruff check --select E9,F .
       - run: python -m pytest -q tests
