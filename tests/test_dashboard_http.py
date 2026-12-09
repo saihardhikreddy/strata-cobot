@@ -108,6 +108,25 @@ def test_other_sites_cannot_drive_the_dashboard(server):
     runner.start.assert_called_once_with("lap", False)
 
 
+def test_a_rebound_domain_name_is_refused(server):
+    # DNS rebinding: evil.example resolves to 127.0.0.1, so the page's requests reach the
+    # dashboard as same-origin ones. Only the Host header gives them away.
+    srv, runner = server
+    port = srv.server_address[1]
+    status, _ = request(srv, "POST", "/api/run", json.dumps({"mode": "lap"}),
+                        {"Content-Type": "application/json", "Host": f"evil.example:{port}",
+                         "Origin": f"http://evil.example:{port}"})
+    assert status == 403
+    runner.start.assert_not_called()
+    for path in ("/", "/events", "/camera.mjpg", "/map.png"):
+        status, _ = request(srv, "GET", path, headers={"Host": f"evil.example:{port}"})
+        assert status == 403, path
+    # The names the dashboard is opened by still work.
+    for host in (f"localhost:{port}", f"127.0.0.1:{port}", f"[::1]:{port}", "localhost"):
+        status, _ = request(srv, "GET", "/no-such-page", headers={"Host": host})
+        assert status == 404, host
+
+
 def test_labels_stay_on_the_picture_and_apart():
     tw, th, base = 80, 16, 6
     # Room above the box: the label sits just above it.

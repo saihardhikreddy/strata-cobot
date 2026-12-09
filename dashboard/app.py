@@ -421,7 +421,19 @@ def make_handler(node, runner):
             self.end_headers()
             self.wfile.write(body)
 
+        def foreign_host(self):
+            """True when the request was addressed to another name than this machine's.
+            The server listens on 127.0.0.1 only, but a page on another site can point its own
+            domain name at 127.0.0.1 (DNS rebinding). Its requests are then same-origin, so the
+            Origin check below passes them, and the camera, map and run controls would all be
+            open to that page. Its Host header still carries its own domain, so refuse those."""
+            host = (self.headers.get('Host') or '').strip().lower()
+            name = host.rsplit(':', 1)[0] if not host.endswith(']') else host
+            return name not in ('localhost', '127.0.0.1', '[::1]')
+
         def do_GET(self):
+            if self.foreign_host():
+                return self.send(403, b'unknown host', 'text/plain')
             path = urlparse(self.path).path
             if path in ('/', '/index.html'):
                 return self.static('index.html')
@@ -437,6 +449,8 @@ def make_handler(node, runner):
             self.send(404, b'not found', 'text/plain')
 
         def do_POST(self):
+            if self.foreign_host():
+                return self.send(403, b'{"ok": false, "message": "unknown host"}', 'application/json')
             path = urlparse(self.path).path
             # Only the dashboard's own page may start, stop or change a run. Any web page open in
             # the same browser could otherwise POST here (a form or a text/plain fetch needs no
