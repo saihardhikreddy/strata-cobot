@@ -31,6 +31,12 @@ def test_densify_keeps_the_ends_and_spaces_points_evenly():
     assert gaps.max() <= 0.1 + 1e-9 and gaps.min() > 0.09
 
 
+def test_densify_skips_repeated_waypoints():
+    dense = follower().densify([(0.0, 0.0), (0.0, 0.0), (0.2, 0.0), (0.2, 0.0)], step=0.1)
+    assert np.allclose(dense, [(0.0, 0.0), (0.1, 0.0), (0.2, 0.0)])
+    assert follower().densify([(1.0, 2.0), (1.0, 2.0)]) == [(1.0, 2.0)]
+
+
 def test_front_clearance_only_counts_returns_in_the_corridor():
     nav = follower(scan_points=np.array([[1.2, 0.0], [0.5, 0.9], [-0.3, 0.0]]))  # ahead, beside, behind
     assert nav.front_clearance(0.0) == pytest.approx(1.2)

@@ -230,10 +230,14 @@ class ebot_nav(Node):
 
 
     def densify(self, points, step=0.05):
-        '''Resample a polyline at roughly `step` metres.'''
+        '''Resample a polyline at roughly `step` metres. A repeated waypoint (the planner can
+        send the goal pose twice) is skipped, so the plan never holds the same point twice.'''
         dense = [points[0]]
         for p, q in zip(points[:-1], points[1:]):
-            n = max(1, int(math.hypot(q[0] - p[0], q[1] - p[1]) / step))
+            length = math.hypot(q[0] - p[0], q[1] - p[1])
+            if length < 1e-9:
+                continue
+            n = max(1, int(length / step))
             for k in range(1, n + 1):
                 dense.append((p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n))
         return dense
