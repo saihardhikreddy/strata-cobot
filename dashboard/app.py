@@ -408,6 +408,9 @@ def drop_rock(node, runner):
     return True, f'Rock dropped at ({target[0]:.2f}, {target[1]:.2f}).'
 
 
+MAX_BODY = 64 * 1024   # bytes; the dashboard's own requests are tiny
+
+
 def make_handler(node, runner):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -463,8 +466,18 @@ def make_handler(node, runner):
             if (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() != 'application/json':
                 return self.send(415, b'{"ok": false, "message": "send JSON (Content-Type: application/json)"}',
                                  'application/json')
+            # rfile.read() with a negative length reads until the client closes the connection,
+            # so "Content-Length: -1" left the request (and its thread) hanging with no answer;
+            # a huge one was read into memory in full. The page only ever sends a few bytes.
             try:
                 n = int(self.headers.get('Content-Length') or 0)
+            except ValueError:
+                n = -1
+            if n < 0:
+                return self.send(400, b'{"ok": false, "message": "bad Content-Length"}', 'application/json')
+            if n > MAX_BODY:
+                return self.send(413, b'{"ok": false, "message": "request body too large"}', 'application/json')
+            try:
                 body = json.loads(self.rfile.read(n) or b'{}')
             except ValueError:
                 body = None

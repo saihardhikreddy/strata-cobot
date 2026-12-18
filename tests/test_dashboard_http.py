@@ -54,6 +54,16 @@ def test_bad_json_gets_a_400_not_a_dropped_connection(server, body):
     runner.start.assert_not_called()
 
 
+@pytest.mark.parametrize("length, status", [("-1", 400), ("abc", 400), (str(app.MAX_BODY + 1), 413)])
+def test_a_bad_content_length_is_answered_not_left_hanging(server, length, status):
+    # A negative length made the server read until the client hung up, so neither side moved.
+    srv, runner = server
+    reply_status, reply = request(srv, "POST", "/api/run", b'{"mode": "lap"}',
+                                  {"Content-Type": "application/json", "Content-Length": length})
+    assert reply_status == status and json.loads(reply)["ok"] is False
+    runner.start.assert_not_called()
+
+
 @pytest.mark.parametrize("mode", [["lap"], {"lap": 1}, None, 3])
 def test_a_mode_that_is_not_a_name_gets_a_400(server, mode):
     # A list or object can't be looked up in MISSIONS: that raised TypeError, and the request
