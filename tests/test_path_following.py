@@ -164,3 +164,46 @@ def test_repeated_or_one_pose_paths_are_ignored():
     assert nav.phase == 'idle' and nav.progress_idx == 12
     nav.pathcb(_path([(3.0, 3.0)], yaw=0.0, sec=6))  # nothing to follow
     assert nav.phase == 'idle'
+
+
+class _Msg:
+    """Plain stand-in for PoseArray/Pose, so the test can read back what was published."""
+    def __init__(self):
+        self.header = mock.Mock()
+        self.poses = []
+        self.position = mock.Mock()
+        self.orientation = mock.Mock()
+
+
+def test_report_obstacle_sends_only_nearby_returns_in_the_map_frame(monkeypatch):
+    monkeypatch.setattr(pf, "PoseArray", _Msg)
+    monkeypatch.setattr(pf, "Pose", _Msg)
+    clock = mock.Mock()
+    clock.now.return_value.nanoseconds = 42
+    # Base at (1, 2) facing +y. Returns 1 m ahead and 1 m to the left (base frame), plus one
+    # far beyond report_radius_m that the planner must not be sent.
+    nav = follower(pose=(1.0, 2.0, math.pi / 2),
+                   scan_points=np.array([[1.0, 0.0], [0.0, 1.0], [pf.report_radius_m + 1.0, 0.0]]),
+                   obstacle_pub=mock.Mock(), get_clock=lambda: clock)
+    nav.report_obstacle()
+    msg = nav.obstacle_pub.publish.call_args.args[0]
+    assert msg.header.frame_id == "map"
+    sent = sorted((round(p.position.x, 6), round(p.position.y, 6)) for p in msg.poses)
+    assert sent == [(0.0, 2.0), (1.0, 3.0)]
+    assert all(p.orientation.w == 1.0 for p in msg.poses)
+    assert nav.last_report == 42
+
+
+def test_blocked_follower_waits_and_reminds_the_planner_every_two_seconds():
+    clock = mock.Mock()
+    nav = follower(pose=(0.0, 0.0, 0.0), plan=np.array([[0.0, 0.0], [1.0, 0.0]]),
+                   phase='blocked', last_report=0, cmd_pub=mock.Mock(), get_clock=lambda: clock)
+    nav.report_obstacle = mock.Mock()
+    clock.now.return_value.nanoseconds = 1.5e9
+    nav.navigate()
+    nav.report_obstacle.assert_not_called()
+    clock.now.return_value.nanoseconds = 2.5e9
+    nav.navigate()
+    nav.report_obstacle.assert_called_once()
+    assert nav.phase == 'blocked'
+    assert nav.cmd_pub.publish.call_count == 2  # a stop each cycle, never a drive command
