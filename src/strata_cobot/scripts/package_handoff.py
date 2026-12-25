@@ -213,7 +213,7 @@ class package_handoff(A.ore_sorter):
         if 20 <= self.arm_status <= 23:                      # a protective stop
             self.publish_joint_velocity(np.zeros(6))
             self.unlock_arm()
-            if self.state not in ('recover', 'done'):
+            if self.state not in ('recover', 'hold', 'done'):
                 self.resume_state = self.state
                 self.go('recover')
             return
@@ -319,9 +319,11 @@ class package_handoff(A.ore_sorter):
             above = (place_xy[0], place_xy[1], belt_z + package_size[2] + hover_m)
             self.route = self.planner.plan_to(self.joint_angles.copy(), self.tcp_pose.copy(), above) or []
             if not self.route:
-                self.get_logger().error('No way to the conveyor; releasing here.')
-                self.set_magnet(False)
-                self.go('retreat')
+                # Not 'retreat': that drives straight to the conveyor, unchecked, and then tells
+                # the eBot it can leave.
+                self.get_logger().error('No checked route to the conveyor; holding the package here. '
+                                        'Stop the run to take over.')
+                self.go('hold')
                 return
             self.go('to_place')
             return
@@ -355,7 +357,7 @@ class package_handoff(A.ore_sorter):
                 self.go('done')
             return
 
-        if self.state == 'done':
+        if self.state in ('hold', 'done'):           # 'hold' keeps the magnet on
             self.publish_joint_velocity(np.zeros(6))
 
 

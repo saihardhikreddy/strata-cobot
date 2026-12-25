@@ -190,6 +190,7 @@ const ARM_STEPS = {
   release: 'Releasing', recover: 'Recovering from a safety stop', park: 'All done', done: 'All done',
   wait_ebot: 'Waiting for the eBot', to_pkg: 'Moving to the package', plan_place: 'Planning the place',
   to_place: 'Carrying to the conveyor', lower: 'Lowering onto the conveyor', retreat: 'Moving clear',
+  hold: 'Stopped: no safe route, still holding the load',
 };
 const POSES = [['Home', 0, 0], ['Ore drop', 6.0, 1.9], ['Arm pose', 0, 1.9]];
 let state = null, view = 'sorting', mapImg = null, mapKey = null, lastMode = null;
@@ -258,7 +259,7 @@ function renderSorting() {
   else if (code === 0) { safe.textContent = 'OK'; safe.className = 'safety ok'; }
   else { safe.textContent = `Code ${code}`; safe.className = 'safety warn'; }
   const f = state.force; const now = f.length ? f[f.length - 1] : null;
-  const holding = ['lift', 'check', 'plan_drop', 'to_bin'].includes(sorter.state) && now > 0.8;
+  const holding = ['lift', 'check', 'plan_drop', 'to_bin', 'hold'].includes(sorter.state) && now > 0.8;
   $('force-now').textContent = now == null ? '—' : `${now.toFixed(2)} N${holding ? ' · ore held' : sorter.state === 'descend' || sorter.state === 'grip' ? ' · pressing on the ore' : ''}`;
   drawForce(f);
 
