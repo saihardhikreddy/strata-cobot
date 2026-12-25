@@ -74,9 +74,10 @@ mineral_colours = {
     'vanadinite_ore': [((0, 140, 100), (20, 255, 255)), ((170, 140, 100), (180, 255, 255))],  # orange-red
 }
 # Shares are of the whole top face (a clean simulated ore shows its colour on about 46% of
-# it). A mineral needs 3% of the face and twice the share of any other colour; otherwise
-# the face is 'uncertain'.
-min_share = 0.03
+# it). A mineral needs its min_share of the face and twice the share of any other colour;
+# otherwise the face is 'uncertain'. Azurite needs less than the others: much of a real
+# crystal looks black, and only its edges and thin parts show blue.
+min_share = {'azurite_ore': 0.01, 'malachite_ore': 0.03, 'vanadinite_ore': 0.03}
 min_ratio = 2.0
 
 naming_frames = 20                      # frames watched before the names are fixed
@@ -180,7 +181,7 @@ def classify_face(hsv, mask):
     Purpose:
     ---
     The mineral of a face, by a vote over all of its pixels: the colour with the largest
-    share wins, provided it covers at least min_share of the face and has min_ratio times
+    share wins, provided it covers at least its min_share of the face and has min_ratio times
     the share of the next colour. Veins, dust and dark matrix only lower the winner's share.
 
     Input Arguments:
@@ -199,7 +200,7 @@ def classify_face(hsv, mask):
     shares = colour_shares(hsv, mask)
     ranked = sorted(shares.items(), key=lambda kv: kv[1], reverse=True)
     (best, s1), (_, s2) = ranked[0], ranked[1]
-    if s1 < min_share or s1 < min_ratio * s2:
+    if s1 < min_share[best] or s1 < min_ratio * s2:
         return None, shares
     return best, shares
 

@@ -75,6 +75,15 @@ def test_classify_face_is_uncertain_on_a_tie_or_plain_rock():
     assert op.classify_face(*hsv_face([grey]))[0] is None
 
 
+def test_mostly_black_azurite_needs_less_colour_than_the_other_minerals():
+    # 2% of the face: enough for azurite, whose crystals often look black, but not for malachite
+    black = (0, 0, 20)
+    for colour, expected in (((110, 200, 120), "azurite_ore"), ((60, 200, 120), None)):
+        hsv, mask = hsv_face([black])
+        hsv[10:14, 10:18] = colour
+        assert op.classify_face(hsv, mask)[0] == expected
+
+
 def test_brown_rock_is_not_vanadinite():
     brown = (12, 120, 90)  # hue of orange, but too dull and dark
     assert op.colour_shares(*hsv_face([brown]))["vanadinite_ore"] == 0.0

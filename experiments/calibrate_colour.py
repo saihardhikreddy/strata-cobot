@@ -7,7 +7,9 @@ The photos fetched by fetch_commons_photos.py are split per mineral: 000-029 cal
 blue and green, and the vote's minimum share and ratio, maximising
     correct - 2 x wrong
 (a wrong mineral sends an ore to the wrong container; 'uncertain' only leaves it). The
-orange limits stay as they are, to keep brown rock out of vanadinite.
+orange limits stay as they are, to keep brown rock out of vanadinite. A second search then
+lowers the minimum share for azurite alone, whose crystals often look black but for a few
+blue edges; ties go to the higher share.
 
     python3 experiments/calibrate_colour.py
 
@@ -50,10 +52,12 @@ def photos(split):
     return out
 
 
-def configure(v_blue, v_green, share, ratio):
+def configure(v_blue, v_green, share, ratio, azurite_share=None):
     P.mineral_colours['azurite_ore'] = [((95, 80, v_blue), (130, 255, 255))]
     P.mineral_colours['malachite_ore'] = [((40, 80, v_green), (90, 255, 255))]
-    P.min_share, P.min_ratio = share, ratio
+    P.min_share = dict.fromkeys(CLASSES, share)
+    P.min_share['azurite_ore'] = share if azurite_share is None else azurite_share
+    P.min_ratio = ratio
 
 
 def evaluate(data):
@@ -69,21 +73,30 @@ def main():
     cal, held = photos('calibration'), photos('held-out')
     grid = list(itertools.product((15, 25, 40), (15, 25, 40), (0.03, 0.05, 0.10), (1.5, 2.0, 3.0)))
     rows = []
-    for g in grid:
-        configure(*g)
+
+    def trial(v_blue, v_green, share, ratio, azurite_share):
+        configure(v_blue, v_green, share, ratio, azurite_share)
         c, w, n = evaluate(cal)
-        rows.append({'v_blue': g[0], 'v_green': g[1], 'min_share': g[2], 'min_ratio': g[3],
-                     'correct': c, 'wrong': w, 'n': n, 'objective': c - 2 * w})
-    best = max(rows, key=lambda r: (r['objective'], r['min_ratio'], r['min_share']))
+        rows.append({'v_blue': v_blue, 'v_green': v_green, 'min_share': share, 'min_ratio': ratio,
+                     'azurite_share': azurite_share, 'correct': c, 'wrong': w, 'n': n, 'objective': c - 2 * w})
+
+    for v_blue, v_green, share, ratio in grid:
+        trial(v_blue, v_green, share, ratio, share)
+    shared = max(rows, key=lambda r: (r['objective'], r['min_ratio'], r['min_share']))
+    names = ('v_blue', 'v_green', 'min_share', 'min_ratio')
+    for azurite_share in (0.005, 0.01, 0.015, 0.02):
+        trial(*(shared[k] for k in names), azurite_share)
+    best = max([shared] + rows[len(grid):], key=lambda r: (r['objective'], r['azurite_share']))
     with open(os.path.join(HERE, 'results', 'colour_calibration.csv'), 'w', newline='') as f:
         wr = csv.DictWriter(f, fieldnames=list(rows[0]))
         wr.writeheader()
         wr.writerows(rows)
-    print('chosen on calibration photos:', {k: best[k] for k in ('v_blue', 'v_green', 'min_share', 'min_ratio')},
+    print('chosen on calibration photos:', {k: best[k] for k in names + ('azurite_share',)},
           f"-> {best['correct']}/{best['n']} correct, {best['wrong']} wrong")
 
     for label, params in (('simulator values', (40, 40, 0.10, 2.0)),
-                          ('calibrated values', (best['v_blue'], best['v_green'], best['min_share'], best['min_ratio']))):
+                          ('one minimum share for all', tuple(shared[k] for k in names)),
+                          ('calibrated values', tuple(best[k] for k in names + ('azurite_share',)))):
         configure(*params)
         print(f'held-out photos, {label}:')
         for cls in CLASSES:
