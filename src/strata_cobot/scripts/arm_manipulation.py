@@ -468,7 +468,8 @@ class MotionPlanner:
                         across and down through a via height.
 
         Returns:
-            list of (q, is_final), or None if no route is found
+            list of (q, is_final), or None if no route passes the checks. The caller must
+            then keep the arm where it is: an unchecked move is never returned.
         '''
         q_goal = self.solve_ik(goal, q_start)
         if q_goal is not None and self.path_ok(q_start, q_goal):
@@ -494,8 +495,7 @@ class MotionPlanner:
             if q_down is not None and self.path_ok(q_s, q_over) and self.path_ok(q_over, q_down):
                 return [(q_s, False), (q_over, False), (q_down, True)]
         if q_goal is not None:
-            self.log.warn('No checked route; moving directly.')
-            return [(q_goal, True)]
+            self.log.warn('The goal is reachable, but no route to it passes the checks; not moving.')
         return None
 
 
@@ -846,7 +846,7 @@ class ore_sorter(Node):
         if 20 <= self.arm_status <= 23:
             self.publish_joint_velocity(np.zeros(6))
             self.unlock_arm()
-            if self.state not in ('recover', 'done'):
+            if self.state not in ('recover', 'hold', 'done'):
                 self.resume_state = self.state
                 self.go('recover')
             return
@@ -969,9 +969,9 @@ class ore_sorter(Node):
             self.route = self.planner.plan_to(self.joint_angles.copy(), self.tcp_pose.copy(),
                                               (cx, cy, drop_z)) or []
             if not self.route:
-                self.get_logger().error('No way to the container; releasing here.')
-                self.set_magnet(False)
-                self.go('release')
+                self.get_logger().error(f'No checked route to the container; holding {self.current[0]} here. '
+                                        'Stop the run to take over.')
+                self.go('hold')
                 return
             self.get_logger().info(f'Carrying {self.current[0]} to its container: {len(self.route)} moves.')
             self.go('to_bin')
@@ -1000,7 +1000,9 @@ class ore_sorter(Node):
             self.go('done')
             return
 
-        if self.state == 'done':
+        # 'hold': stopped for good with the magnet still on, because dropping the load wherever
+        # the arm happens to be is no safer than moving it along an unchecked route.
+        if self.state in ('hold', 'done'):
             self.publish_joint_velocity(np.zeros(6))
 
 
