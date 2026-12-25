@@ -110,10 +110,26 @@ Requirements: Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic, and the e-Yantra Strat
    ros2 run strata_cobot path_following.py
    ```
 
+4. Full mission, in one terminal:
+
+   ```bash
+   ros2 launch strata_cobot full_mission.launch.py             # add gui:=true for the Gazebo window
+   ```
+
+   It goes through the same sequence as the dashboard's full mission button. Press Ctrl+C to close the simulation once it reports `Mission complete`. To run the sequence by hand instead, use five terminals and wait for each line before going on:
+
+   ```bash
+   ros2 launch eyantra_kepler_colony task2b.launch.py gui:=false rviz:=false   # wait for "world ready"
+   ros2 launch ur_description spawn_ur7e.launch.py                             # wait for "ready: arm verified"
+   ros2 run strata_cobot path_planning.py --ros-args -p handoff:=true
+   ros2 run strata_cobot path_following.py
+   ros2 run strata_cobot package_handoff.py                                    # over when the planner logs "Lap complete"
+   ```
+
 ## Repository layout
 
 ```
-src/strata_cobot/   ROS 2 package with the four nodes
+src/strata_cobot/   ROS 2 package: the five nodes and the full-mission launch file
 dashboard/          web dashboard: one-click runs and a live view of both robots
 experiments/        perception experiments: impurities, real mineral photos, calibration
 docs/               report PDF, slides (and the script that builds them), figures
