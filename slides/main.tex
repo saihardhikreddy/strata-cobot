@@ -112,7 +112,7 @@ so every node closes its own control loop at 20--50~Hz.
 \end{block}
 \begin{block}{What: colour vote}
   Share of the face in each mineral's colour (HSV hue).
-  The winner needs $\geq$3\% and $2\times$ the runner-up, else \emph{uncertain}.
+  The winner needs $\geq$3\% (azurite 1\%) and $2\times$ the runner-up, else \emph{uncertain}.
   Majority vote over 20 frames.
 \end{block}
 \end{columns}
@@ -130,11 +130,11 @@ so every node closes its own control loop at 20--50~Hz.
 \toprule
 \textbf{Held-out} & \textbf{Tight} & \textbf{Vote} \\
 \midrule
-Azurite & 10\% & 37\% \\
+Azurite & 10\% & 50\% \\
 Malachite & 7\% & 80\% \\
 Vanadinite & 17\% & 93\% \\
 \midrule
-\textbf{All} & \textbf{11\%} & \alert{\textbf{70\%}} \\
+\textbf{All} & \textbf{11\%} & \alert{\textbf{74\%}} \\
 \bottomrule
 \end{tabular}\\[4pt]
 \scriptsize Azurite is hardest: very dark, often crusted with green malachite.
@@ -333,7 +333,7 @@ Impure ores & Shape from depth + colour vote, tested on real photos \\
 \begin{itemize}
   \item Sorting: 16/16 ores in the right container
   \item Planning: paths as short as the reference
-  \item Robust to impure ores: 70\% on real photos
+  \item Robust to impure ores: 74\% on real photos
   \item Hand-off: eBot to arm to conveyor
   \item Re-planning around unmapped rocks
 \end{itemize}

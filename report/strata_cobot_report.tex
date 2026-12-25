@@ -39,7 +39,7 @@ India}
 \maketitle
 
 \begin{abstract}
-We describe a course project on cooperative autonomy between two simulated robots in Gazebo: a fixed UR7e arm and a skid-steer ground vehicle, the eBot. The arm looks at a conveyor through a depth camera, lifts every ore block with an electromagnet and deposits it in the bin that matches its mineral. The vehicle computes routes around scattered boulders from a static occupancy map, tracks them, and picks up an ore crate during its circuit. No motion-planning or navigation framework (for example MoveIt~2 or Nav2) is involved; the detector, the kinematic solver, the arm and vehicle planners and both controllers were implemented by the team. Natural ore is seldom uniformly coloured, so blocks are segmented geometrically from depth and labelled by the proportions of mineral hues across the entire top surface. This labelling survives impurities over half of the coloured area and identifies 70\% of unseen photographs of real specimens, compared with 11\% for narrow hue thresholds. The vehicle further delivers its crate to the arm and computes a fresh route when it meets a boulder absent from the map. Localisation error is 2--3~mm, a kinematic solution takes 0.1--0.4~s, and route lengths equal those of a reference shortest route. In every repeated trial all ores reached the right bin and every circuit finished, without collisions or protective stops.
+We describe a course project on cooperative autonomy between two simulated robots in Gazebo: a fixed UR7e arm and a skid-steer ground vehicle, the eBot. The arm looks at a conveyor through a depth camera, lifts every ore block with an electromagnet and deposits it in the bin that matches its mineral. The vehicle computes routes around scattered boulders from a static occupancy map, tracks them, and picks up an ore crate during its circuit. No motion-planning or navigation framework (for example MoveIt~2 or Nav2) is involved; the detector, the kinematic solver, the arm and vehicle planners and both controllers were implemented by the team. Natural ore is seldom uniformly coloured, so blocks are segmented geometrically from depth and labelled by the proportions of mineral hues across the entire top surface. This labelling survives impurities over half of the coloured area and identifies 74\% of unseen photographs of real specimens, compared with 11\% for narrow hue thresholds. The vehicle further delivers its crate to the arm and computes a fresh route when it meets a boulder absent from the map. Localisation error is 2--3~mm, a kinematic solution takes 0.1--0.4~s, and route lengths equal those of a reference shortest route. In every repeated trial all ores reached the right bin and every circuit finished, without collisions or protective stops.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -81,7 +81,7 @@ For each pixel $(u,v)$ in the depth image registered to colour, with depth $z$, 
 which is then expressed in the arm's \texttt{base\_link} frame. Nothing on the conveyor except a block's upper face lies between 66 and 86~mm above the belt, so the points in that slab, grouped into connected components, form the candidates; the slab also keeps adjacent blocks apart, since their side walls fall below it. A component survives only if its fitted rectangle has sides of 80--130~mm, and the rectangle's centre is taken as the block position. An earlier median estimate was biased 4--9~mm towards the camera by boundary pixels whose depth blends with the floor. Compared with simulator ground truth, the final estimates deviate by 1.7--2.7~mm.
 
 \subsection{Hue-proportion labelling}
-Identification uses every pixel of the face. For each mineral we compute the fraction of face pixels whose hue lies in its band (blue 95--130, green 40--90, orange-red 0--20 and 170--180, OpenCV scale 0--180), subject to saturation and brightness minima that reject only grey, black and white host rock ($S\ge80$; $V\ge15$ for blue, because natural azurite is very dark; $V\ge40$ for green). Orange must also satisfy $S\ge140$ and $V\ge100$, so rusty brown stone is not mistaken for vanadinite. The leading mineral is accepted when its fraction is at least 3\% and at least double that of every competitor; otherwise the face is labelled \emph{uncertain}. Contamination thus reduces the leading fraction rather than destroying the detection. Across the 20 frames gathered before labelling, faces within 5~cm of each other are merged as one block whose label is the majority result; a block that never obtains a clear result is reported rather than guessed. Blocks of each mineral are numbered from 1 starting nearest the arm and broadcast as tf2 frames at 10~Hz, located at the median of the latest 30 estimates (Fig.~\ref{fig:detect}).
+Identification uses every pixel of the face. For each mineral we compute the fraction of face pixels whose hue lies in its band (blue 95--130, green 40--90, orange-red 0--20 and 170--180, OpenCV scale 0--180), subject to saturation and brightness minima that reject only grey, black and white host rock ($S\ge80$; $V\ge15$ for blue, because natural azurite is very dark; $V\ge40$ for green). Orange must also satisfy $S\ge140$ and $V\ge100$, so rusty brown stone is not mistaken for vanadinite. The leading mineral is accepted when its fraction is at least 3\% (1\% for azurite, whose crystals often look black except at their edges) and at least double that of every competitor; otherwise the face is labelled \emph{uncertain}. Contamination thus reduces the leading fraction rather than destroying the detection. Across the 20 frames gathered before labelling, faces within 5~cm of each other are merged as one block whose label is the majority result; a block that never obtains a clear result is reported rather than guessed. Blocks of each mineral are numbered from 1 starting nearest the arm and broadcast as tf2 frames at 10~Hz, located at the median of the latest 30 estimates (Fig.~\ref{fig:detect}).
 
 \begin{figure}[htbp]
 \centerline{\includegraphics[width=\columnwidth]{figures/detection.png}}
@@ -99,7 +99,7 @@ Because the simulator's blocks are perfectly clean, contamination was added arti
 \end{figure}
 
 \subsection{Photographs of real specimens}
-Synthetic patches remain artificial, so both classifiers were also tested on 180 specimen photographs from Wikimedia Commons~\cite{commons}: 60 per mineral, many showing intergrowths and host rock. Lacking depth, each photograph is segmented by Lab colour distance from the median colour of its border. Brightness minima and acceptance ratios were set by grid search over the first 30 images per mineral, maximising correct labels minus twice the wrong ones, and results are given for the remaining 90 (Table~\ref{tab:photos}).
+Synthetic patches remain artificial, so both classifiers were also tested on 180 specimen photographs from Wikimedia Commons~\cite{commons}: 60 per mineral, many showing intergrowths and host rock. Lacking depth, each photograph is segmented by Lab colour distance from the median colour of its border. Brightness minima and acceptance ratios were set by grid search over the first 30 images per mineral, maximising correct labels minus twice the wrong ones; a second search then set the minimum fraction for azurite alone. Results are given for the remaining 90 (Table~\ref{tab:photos}).
 
 \begin{table}[htbp]
 \caption{Classification of 90 Held-Out Real Photographs}
@@ -110,20 +110,20 @@ Synthetic patches remain artificial, so both classifiers were also tested on 180
 \cline{3-5}
 \textbf{Mineral} & \textbf{detector} & \textbf{Correct} & \textbf{Wrong} & \textbf{Uncertain} \\
 \hline
-Azurite & 10\% & 37\% & 17\% & 47\% \\
+Azurite & 10\% & 50\% & 17\% & 33\% \\
 \hline
 Malachite & 7\% & 80\% & 7\% & 13\% \\
 \hline
 Vanadinite & 17\% & 93\% & 0\% & 7\% \\
 \hline
-\textbf{All} & \textbf{11\%} & \textbf{70\%} & \textbf{8\%} & \textbf{22\%} \\
+\textbf{All} & \textbf{11\%} & \textbf{74\%} & \textbf{8\%} & \textbf{18\%} \\
 \hline
 \end{tabular}
 \label{tab:photos}
 \end{center}
 \end{table}
 
-Narrow bands tuned on clean simulated faces identify 11\% of the real specimens, against 70\% for the hue-proportion classifier. Using the simulator-derived limits unchanged gave 57\% correct with 2\% wrong; calibration therefore accepts a few extra errors in exchange for far fewer uncertain labels. Azurite is the most difficult case: its blue is very dark, and many samples carry a green malachite crust, which the two-to-one criterion correctly declines to resolve. Once physical samples are available, a learned image classifier such as a compact convolutional network would be the logical successor.
+Narrow bands tuned on clean simulated faces identify 11\% of the real specimens, against 74\% for the hue-proportion classifier. Using the simulator-derived limits unchanged gave 57\% correct with 2\% wrong; calibration therefore accepts a few extra errors in exchange for far fewer uncertain labels. Azurite is the most difficult case: its blue is very dark, and many samples carry a green malachite crust, which the two-to-one criterion correctly declines to resolve. Its lower minimum fraction has a cost: dark rock containing no mineral, but with a faint blue tint, is labelled azurite more often. Once physical samples are available, a learned image classifier such as a compact convolutional network would be the logical successor.
 
 \section{Manipulation}
 \subsection{Workspace and bins}

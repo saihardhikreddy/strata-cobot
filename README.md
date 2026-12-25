@@ -14,7 +14,7 @@ Each trial used a freshly launched world with randomised ores or rocks.
 
 | Subsystem | Result |
 | --- | --- |
-| Ore perception | Every ore located within 2–3 mm of its true position; correct up to 50% impurity, 70% of real held-out mineral photos (11% before) |
+| Ore perception | Every ore located within 2–3 mm of its true position; correct up to 50% impurity, 74% of real held-out mineral photos (11% before) |
 | Arm manipulation | 16 of 16 ores sorted into the correct container over four trials, no safety stops |
 | Path planning | Paths as short as the reference shortest path (efficiency up to 1.00) |
 | Path following | Within 0.09 m of every path, no collisions |
@@ -45,10 +45,12 @@ Real ores are rarely one clean colour: veins of other minerals, dark or brown ma
 
 | Held-out real photos (Wikimedia Commons) | First detector | Colour vote |
 | --- | --- | --- |
-| Azurite | 10% | 37% |
+| Azurite | 10% | 50% |
 | Malachite | 7% | 80% |
 | Vanadinite | 17% | 93% |
-| **All 90** | **11%** | **70%** |
+| **All 90** | **11%** | **74%** |
+
+The vote names the wrong mineral on 8% of these photos; the rest are left "uncertain". Azurite is the hardest: many real crystals look black, with blue only at the edges, so it needs just 1% of the face where the others need 3%. The cost is on ore with no mineral at all, where dark rock with a bluish tint can pass for azurite.
 
 Reproduce with the scripts in [`experiments/`](experiments/). They need Python with OpenCV, NumPy and SciPy, not ROS 2:
 
