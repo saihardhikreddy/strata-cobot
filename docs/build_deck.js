@@ -193,13 +193,13 @@ pres.addSection({ title: 'The manipulator' });
     { x: 0.5, y: 5.7, w: 7.2, h: 0.7, fontSize: 13, color: C.text2 });
   txt(s, '180 real mineral photos', { x: 8.1, y: 1.5, w: 4.6, h: 0.4, fontSize: 16, bold: true });
   const head = ['Held-out photos', 'Tight', 'Vote'].map((t) => ({ text: t, options: { bold: true, color: HEX.lt1, fill: { color: HEX.dk1 } } }));
-  const rows = [['Azurite', '10%', '37%'], ['Malachite', '7%', '80%'], ['Vanadinite', '17%', '93%'], ['All', '11%', '70%']]
+  const rows = [['Azurite', '10%', '50%'], ['Malachite', '7%', '80%'], ['Vanadinite', '17%', '93%'], ['All', '11%', '74%']]
     .map((r, i) => r.map((c, j) => ({ text: c, options: { bold: i === 3, color: j === 2 ? HEX.accent1 : HEX.dk1 } })));
   s.addTable([head, ...rows], { x: 8.1, y: 2.0, w: 4.6, colW: [2.2, 1.2, 1.2], fontSize: 15, fontFace: 'Calibri',
     border: { type: 'solid', pt: 0.75, color: 'D9D4CF' }, rowH: 0.5, valign: 'middle', margin: [0.05, 0.12, 0.05, 0.12] });
   txt(s, 'Museum photos from Wikimedia Commons. Limits calibrated on 90, tested on 90 others. Azurite is hardest: very dark, and often crusted with green malachite.',
     { x: 8.1, y: 4.75, w: 4.6, h: 1.2, fontSize: 13, color: C.text2 });
-  s.addNotes('Our lecturer pointed out that real ores are not pure colours. We tested that two ways. First, we painted impurities into a real camera frame: the old tight thresholds fall below half at 20 percent impurity, while the vote stays perfect up to 50 percent and never picks the wrong mineral. Second, we ran both on 180 real mineral photographs: tight thresholds recognise 11 percent, the vote 70 percent on photos it was not tuned on. Azurite is hardest, because real azurite is very dark and usually mixed with malachite. A trained classifier is the next step once real samples are available.');
+  s.addNotes('Our lecturer pointed out that real ores are not pure colours. We tested that two ways. First, we painted impurities into a real camera frame: the old tight thresholds fall below half at 20 percent impurity, while the vote stays perfect up to 50 percent and never picks the wrong mineral. Second, we ran both on 180 real mineral photographs: tight thresholds recognise 11 percent, the vote 74 percent on photos it was not tuned on. Azurite is hardest, because real azurite is very dark and usually mixed with malachite. A trained classifier is the next step once real samples are available.');
 }
 
 // 6. Containers
