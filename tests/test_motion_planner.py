@@ -199,6 +199,27 @@ def test_plan_to_goes_over_an_obstacle(planner):
     assert up[2] == pytest.approx(over[2], abs=1e-4) and up[2] > hi[2]
 
 
+def test_plan_to_turns_the_base_alone_when_the_other_routes_fail(planner, monkeypatch):
+    start = tcp_xyz(planner, HOME)
+    goal = (-start[0], -start[1] + 0.05, 0.30)                      # across the base from the start
+    real, turned = planner.path_ok, []
+
+    def path_ok(qa, qb):
+        # Besides the real checks, refuse a long turn of the base that also moves other joints.
+        d = np.abs(qb - qa)
+        if d[0] > 1.0 and np.any(d[1:] > 1e-9):
+            return False
+        turned.append(d[0] > 1.0)
+        return real(qa, qb)
+
+    monkeypatch.setattr(planner, "path_ok", path_ok)
+    route = planner.plan_to(HOME, start, goal)
+    assert len(route) == 4 and any(turned)
+    assert_checked(planner, route, goal)
+    up, rot = route[0][0], route[1][0]
+    assert np.array_equal(up[1:], rot[1:]) and abs(rot[0] - up[0]) > 1.0
+
+
 def test_plan_to_falls_back_to_a_staging_point(planner, monkeypatch):
     # Label each configuration with its tcp target, and let only moves through the second stage pass.
     monkeypatch.setattr(planner, "solve_ik", lambda p, seed: np.array(p, dtype=float))
