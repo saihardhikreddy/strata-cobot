@@ -114,3 +114,25 @@ def test_shortcut_on_open_ground_is_one_straight_leg():
     p = mapped_planner(np.zeros((60, 60), dtype=bool))
     points = [(0.8, 0.8), (1.0, 1.1), (1.3, 1.2), (1.6, 1.5), (2.2, 2.2)]
     assert p.shortcut(points, 0.3) == [(0.8, 0.8), (2.2, 2.2)]
+
+
+def test_at_pose_wraps_heading_across_pi():
+    # Facing just under +pi and just over -pi is the same direction; a plain difference
+    # (about 2*pi) would keep the planner waiting for an arrival that already happened.
+    p = planner(np.ones((5, 5)))
+    p.odom = (1.0, 2.0, -math.pi + 0.01, 0.0, 0.0)
+    assert p.at_pose((1.0, 2.0, math.pi - 0.01))
+    assert not p.at_pose((1.0, 2.0, 0.0))
+    assert p.at_pose((1.0, 2.0, 0.0), check_yaw=False)
+    p.odom = (1.0 + 2 * pp.arrive_dist, 2.0, 0.0, 0.0, 0.0)
+    assert not p.at_pose((1.0, 2.0, 0.0), check_yaw=False)
+
+
+def test_is_still_needs_both_speeds_low():
+    p = planner(np.ones((5, 5)))
+    p.odom = (0.0, 0.0, 0.0, 0.0, 0.0)
+    assert p.is_still()
+    p.odom = (0.0, 0.0, 0.0, 2 * pp.still_linear, 0.0)
+    assert not p.is_still()
+    p.odom = (0.0, 0.0, 0.0, 0.0, 2 * pp.still_angular)
+    assert not p.is_still()
