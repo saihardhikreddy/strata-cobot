@@ -18,6 +18,9 @@ setup(
     data_files=[
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
+        # Copied as they are, not through `scripts=`: newer setuptools (78 for one) rewrites the
+        # first line of those to `#!python`, and `ros2 run` then cannot start them.
+        ('lib/' + package_name, SCRIPTS),
         ('share/' + package_name + '/launch', ['launch/full_mission.launch.py']),
     ],
     install_requires=['setuptools'],
@@ -26,5 +29,4 @@ setup(
     maintainer_email='saihardhikreddy@gmail.com',
     description='Strata Cobot course project: ore sorting with a UR7e arm and path planning for a mobile robot.',
     license='Apache-2.0',
-    scripts=SCRIPTS,
 )
