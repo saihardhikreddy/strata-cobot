@@ -108,3 +108,41 @@ def test_camera_centre_corrects_odometry_that_is_a_few_cm_off(monkeypatch, offse
     centre = (0.5 + offset[0], -0.2 + offset[1])
     p = located(monkeypatch, centre)
     assert p[:2] == pytest.approx(centre, abs=0.005)
+
+
+def test_partly_seen_face_keeps_the_odometry_centre(monkeypatch):
+    # Only the half of the face with x < 0.52 is in view: its rectangle is too short to be the
+    # whole face, so the camera gives the height but not the centre.
+    full = scene((0.54, -0.2))
+
+    def half_seen(depth, intrinsics, m):
+        pts = full.copy()
+        pts[pts[..., 0] > 0.52] = np.nan
+        return pts
+
+    node = handoff(0.0)
+    node.depth, node.intrinsics, node.optical_frame = np.zeros((2, 2)), (1, 1, 0, 0), "cam"
+    tf = mock.Mock()
+    tf.transform.rotation.x = tf.transform.rotation.y = tf.transform.rotation.z = 0.0
+    tf.transform.rotation.w = 1.0
+    tf.transform.translation.x = tf.transform.translation.y = tf.transform.translation.z = 0.0
+    node.tf_buffer = mock.Mock(**{"lookup_transform.return_value": tf})
+    node.get_logger = mock.Mock()
+    monkeypatch.setattr(ph.P, "back_project", half_seen)
+    p = node.locate_package()
+    assert p[2] == pytest.approx(-0.20)
+    assert p[:2] == pytest.approx([0.5, -0.2])
+
+
+def test_no_camera_transform_means_no_package_yet():
+    class LookupError_(Exception):
+        pass
+
+    node = handoff(0.0)
+    node.depth, node.intrinsics, node.optical_frame = np.zeros((2, 2)), (1, 1, 0, 0), "cam"
+    node.tf_buffer = mock.Mock(**{"lookup_transform.side_effect": LookupError_()})
+    # tf2_ros is a stand-in here, so give all three of its exceptions real classes.
+    with mock.patch.multiple(ph.tf2_ros, LookupException=LookupError_,
+                             ConnectivityException=type("C", (Exception,), {}),
+                             ExtrapolationException=type("E", (Exception,), {})):
+        assert node.locate_package() is None
