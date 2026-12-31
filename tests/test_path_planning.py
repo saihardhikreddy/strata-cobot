@@ -136,3 +136,26 @@ def test_is_still_needs_both_speeds_low():
     assert not p.is_still()
     p.odom = (0.0, 0.0, 0.0, 0.0, 2 * pp.still_angular)
     assert not p.is_still()
+
+
+def test_stamp_disc_matches_a_full_disc_inside_the_map():
+    occ = np.zeros((20, 20), dtype=bool)
+    pp.stamp_disc(occ, 10, 10, 2)
+    r = 2
+    disc = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
+    assert (occ[8:13, 8:13] == disc).all() and occ.sum() == disc.sum()
+
+
+def test_stamp_disc_near_the_edge_keeps_the_part_on_the_map():
+    occ = np.zeros((20, 20), dtype=bool)
+    pp.stamp_disc(occ, 0, 19, 2)       # a rock in the corner was dropped whole before
+    assert occ[0, 19] and occ[2, 19] and occ[0, 17]
+    assert not occ[2, 17]               # outside the disc
+    assert occ[:3, 17:].sum() == 6      # the corner quarter of a radius-2 disc
+
+
+def test_stamp_disc_off_the_map_changes_nothing():
+    occ = np.zeros((20, 20), dtype=bool)
+    pp.stamp_disc(occ, -5, 5, 2)
+    pp.stamp_disc(occ, 5, 25, 2)
+    assert not occ.any()

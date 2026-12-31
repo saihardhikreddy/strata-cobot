@@ -129,6 +129,32 @@ def yaw_to_quaternion(yaw):
     return math.sin(yaw / 2.0), math.cos(yaw / 2.0)
 
 
+def stamp_disc(occupied, row, col, r):
+    '''
+    Purpose:
+    ---
+    Mark a disc of radius `r` cells round (row, col) as occupied, keeping only the part
+    that lies on the map. A lidar point near the map edge used to be dropped whole, so a
+    rock standing a few centimetres from the arena wall never reached the map.
+
+    Input Arguments:
+    ---
+    `occupied` :  [ numpy bool array ]
+        the full-resolution occupancy map, changed in place
+    `row`, `col` :  [ int ]
+        the cell of the lidar point; it may lie off the map
+    `r` :  [ int ]
+        disc radius in cells
+    '''
+    h, w = occupied.shape
+    r0, r1 = max(row - r, 0), min(row + r + 1, h)
+    c0, c1 = max(col - r, 0), min(col + r + 1, w)
+    if r0 >= r1 or c0 >= c1:
+        return                                  # the whole disc is off the map
+    dy, dx = np.mgrid[r0 - row:r1 - row, c0 - col:c1 - col]
+    occupied[r0:r1, c0:c1] |= np.hypot(dy, dx) <= r
+
+
 ##################### CLASS DEFINITION #######################
 
 class ebot_planner(Node):
@@ -267,12 +293,10 @@ class ebot_planner(Node):
         info = self.map_info
         res = info.resolution
         r = int(math.ceil(obstacle_grow_m / res))
-        disc = np.hypot(*np.mgrid[-r:r + 1, -r:r + 1]) <= r
         for p in data.poses:
             col = int(math.floor((p.position.x - info.origin.position.x) / res))
             row = int(math.floor((p.position.y - info.origin.position.y) / res))
-            if r <= row < info.height - r and r <= col < info.width - r:
-                self.occupied[row - r:row + r + 1, col - r:col + r + 1] |= disc
+            stamp_disc(self.occupied, row, col, r)
             self.extra_obstacles.append((round(p.position.x, 3), round(p.position.y, 3)))
         self.extra_obstacles = self.extra_obstacles[-400:]
         self.build_clearance()
