@@ -293,11 +293,18 @@ class ebot_planner(Node):
         info = self.map_info
         res = info.resolution
         r = int(math.ceil(obstacle_grow_m / res))
+        # The follower repeats its report every 2 s while it waits, mostly with the same
+        # returns. Each spot is kept once (to the centimetre), so the repeats no longer push
+        # other obstacles out of the 400 kept for the dashboard.
+        seen = set(self.extra_obstacles)
         for p in data.poses:
             col = int(math.floor((p.position.x - info.origin.position.x) / res))
             row = int(math.floor((p.position.y - info.origin.position.y) / res))
             stamp_disc(self.occupied, row, col, r)
-            self.extra_obstacles.append((round(p.position.x, 3), round(p.position.y, 3)))
+            spot = (round(p.position.x, 2), round(p.position.y, 2))
+            if spot not in seen:
+                seen.add(spot)
+                self.extra_obstacles.append(spot)
         self.extra_obstacles = self.extra_obstacles[-400:]
         self.build_clearance()
 

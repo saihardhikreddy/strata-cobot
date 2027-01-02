@@ -159,3 +159,17 @@ def test_stamp_disc_off_the_map_changes_nothing():
     pp.stamp_disc(occ, -5, 5, 2)
     pp.stamp_disc(occ, 5, 25, 2)
     assert not occ.any()
+
+
+def test_repeated_obstacle_reports_are_kept_once():
+    occupied = np.zeros((80, 120), dtype=bool)
+    p = mapped_planner(occupied)
+    p.odom, p.state, p.step, p.replans, p.extra_obstacles = (0.5, 0.5, 0.0, 0.0, 0.0), 'drive', 0, 0, []
+    p.plan_path = lambda start, end: None          # only the map update is tested here
+    p.get_logger = lambda: mock.Mock()
+    pose = lambda x, y: mock.Mock(position=mock.Mock(x=x, y=y))
+    report = mock.Mock(poses=[pose(2.0, 1.0), pose(2.001, 1.002), pose(3.0, 1.5)])
+    for _ in range(5):                              # the follower's reminders
+        p.obstaclecb(report)
+    assert p.extra_obstacles == [(2.0, 1.0), (3.0, 1.5)]
+    assert p.occupied[20, 40] and p.occupied[30, 60]
