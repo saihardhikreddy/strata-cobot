@@ -484,6 +484,24 @@ class MotionPlanner:
                 continue
             if self.path_ok(q_start, q_up) and self.path_ok(q_up, q_over) and self.path_ok(q_over, q_down):
                 return [(q_up, False), (q_over, False), (q_down, True)]
+        # Up, then turn the base alone towards the goal, keeping the arm's shape, then over and
+        # down. Needed when start and goal lie on opposite sides of the base: there the sweep
+        # to the IK's nearest solution can pass through the equipment.
+        turn = math.atan2(goal[1], goal[0]) - math.atan2(p_start[1], p_start[0])
+        short = math.atan2(math.sin(turn), math.cos(turn))
+        for h in via_heights_m:
+            q_up = self.solve_ik((p_start[0], p_start[1], max(h, p_start[2])), q_start)
+            if q_up is None or not self.path_ok(q_start, q_up):
+                continue
+            for delta in (short, short - math.copysign(2 * math.pi, short)):    # short way, then long
+                q_rot = q_up.copy()
+                q_rot[0] += delta
+                if not self.valid(q_rot) or not self.path_ok(q_up, q_rot):
+                    continue
+                q_over = self.solve_ik((goal[0], goal[1], max(h, goal[2])), q_rot)
+                q_down = self.solve_ik(goal, q_over) if q_over is not None else None
+                if q_down is not None and self.path_ok(q_rot, q_over) and self.path_ok(q_over, q_down):
+                    return [(q_up, False), (q_rot, False), (q_over, False), (q_down, True)]
         # Through a staging point high over open floor, then down to the goal.
         for stage in staging_points:
             q_s = self.solve_ik(stage, q_start)

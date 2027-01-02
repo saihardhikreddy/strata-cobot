@@ -32,7 +32,7 @@ def launch_file(monkeypatch):
     stubs = {"launch": ["LaunchDescription"],
              "launch.actions": ["DeclareLaunchArgument", "ExecuteProcess", "LogInfo", "OpaqueFunction",
                                 "RegisterEventHandler", "Shutdown"],
-             "launch.event_handlers": ["OnProcessExit", "OnProcessIO"],
+             "launch.event_handlers": ["OnProcessExit", "OnProcessIO", "OnShutdown"],
              "launch.substitutions": ["LaunchConfiguration"],
              "launch_ros": [], "launch_ros.actions": ["Node"]}
     for module, names in stubs.items():
@@ -90,6 +90,21 @@ def test_a_readiness_line_split_across_chunks_is_seen_once(launch_file):
     assert on_output(output(b"ld ready\n", stderr=True)) is None   # the other stream: not the same line
     assert on_output(output(b"ld ready\n")) == ["arm"]
     assert on_output(output(b"world ready\n")) is None
+
+
+def test_shutdown_stops_only_the_gazebo_below_this_world(launch_file, monkeypatch):
+    table = ("  10     1 ros2 launch eyantra_kepler_colony\n  11    10 ruby gz sim -s\n"
+             "  12    11 gz sim server\n  13    10 other\n  20     1 gz sim server\n")
+    killed = []
+    monkeypatch.setattr(launch_file.subprocess, "run", lambda *a, **k: SimpleNamespace(stdout=table))
+    monkeypatch.setattr(launch_file.os, "kill", lambda pid, sig: killed.append((pid, sig)))
+    world = SimpleNamespace(process_details=None)
+    on_shutdown = launch_file.stop_gazebo(world).args[0].on_shutdown
+    on_shutdown(None, None)                                      # the world never started
+    assert killed == []
+    world.process_details = {"pid": 10}
+    on_shutdown(None, None)
+    assert killed == [(12, launch_file.signal.SIGINT)]           # not 20: someone else's simulation
 
 
 def test_setup_installs_the_launch_file_and_the_readme_gives_the_same_steps():

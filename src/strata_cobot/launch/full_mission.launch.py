@@ -12,11 +12,13 @@ eBot's world, wait until it reports it is ready, spawn the arm into it, wait unt
 verified, then start the three nodes. tests/test_full_mission_launch.py keeps the two in step.
 '''
 import codecs
+import os
+import signal
 import subprocess
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, ExecuteProcess, LogInfo, OpaqueFunction, RegisterEventHandler, Shutdown
-from launch.event_handlers import OnProcessExit, OnProcessIO
+from launch.event_handlers import OnProcessExit, OnProcessIO, OnShutdown
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
@@ -69,6 +71,34 @@ def refuse_second_simulation(context):
         raise RuntimeError('Another simulation is already running on this computer. Close it first.')
 
 
+def stop_gazebo(world):
+    '''
+    On shutdown, send SIGINT to the Gazebo processes below the world's launch. `ros2 launch`
+    signals only the `gz` wrapper it started, which does not pass the signal on, so without
+    this Gazebo outlives the launch when the signal goes to this process alone.
+    '''
+    def on_shutdown(_event, _context):
+        if not world.process_details:
+            return None
+        table = subprocess.run(['ps', '-eo', 'pid=,ppid=,args='], capture_output=True, text=True).stdout
+        rows = [line.split(None, 2) for line in table.splitlines()]
+        below = {world.process_details['pid']}
+        grew = True
+        while grew:
+            new = {int(pid) for pid, ppid, *_ in rows if int(ppid) in below} - below
+            below |= new
+            grew = bool(new)
+        for pid, _ppid, *args in rows:
+            if int(pid) in below and args and args[0].startswith('gz sim'):
+                try:
+                    os.kill(int(pid), signal.SIGINT)
+                except ProcessLookupError:
+                    pass
+        return None
+
+    return RegisterEventHandler(OnShutdown(on_shutdown=on_shutdown))
+
+
 def generate_launch_description():
     world = simulation_launch('world', 'eyantra_kepler_colony', 'task2b.launch.py',
                               ['gui:=', LaunchConfiguration('gui')], 'rviz:=false')
@@ -86,6 +116,8 @@ def generate_launch_description():
         DeclareLaunchArgument('gui', default_value='false', choices=['true', 'false'],
                               description='Also open the Gazebo 3D window'),
         OpaqueFunction(function=refuse_second_simulation),
+
+        stop_gazebo(world),
 
         # Registered before the processes start, so that no output is missed.
         when_printed(world, WORLD_READY, [LogInfo(msg='World ready. Adding the arm to it...'), arm]),
